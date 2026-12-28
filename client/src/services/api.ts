@@ -16,11 +16,14 @@ const getHeaders = (isFormData: boolean = false) => {
 };
 
 export const api = {
-  get: async (endpoint: string) => {
+  get: async (endpoint: string, timeoutMs: number = 4000) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(`${BASE_URL}${endpoint}`, {
         method: 'GET',
-        headers: getHeaders()
+        headers: getHeaders(),
+        signal: controller.signal
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'API request failed');
@@ -28,6 +31,8 @@ export const api = {
     } catch (error: any) {
       console.error(`API GET ${endpoint} Error:`, error);
       throw error;
+    } finally {
+      clearTimeout(timer);
     }
   },
 

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
+import { fallbackRestaurantData } from '../data/fallbackData';
 
 // Interfaces for our dynamic database models
 export interface Setting {
@@ -207,30 +208,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [adminUser, setAdminUser] = useState<User | null>(null);
 
+  const applySeoAndTheme = (restaurantData: RestaurantData) => {
+    applyTheme(restaurantData.theme);
+    if (restaurantData.seo) {
+      document.title = restaurantData.seo.title;
+      const metaDesc = document.querySelector('meta[name="description"]');
+      if (metaDesc) metaDesc.setAttribute('content', restaurantData.seo.metaDescription);
+      const metaKeywords = document.querySelector('meta[name="keywords"]');
+      if (metaKeywords) metaKeywords.setAttribute('content', restaurantData.seo.keywords);
+    }
+  };
+
   const refreshData = async () => {
     try {
-      const response = await api.get('/public/data');
+      const response = await api.get('/public/data', 3500);
       if (response.success) {
         setData(response.data);
         setPreviewData(response.data);
-        applyTheme(response.data.theme);
-        
-        // Update document SEO head elements
-        if (response.data.seo) {
-          document.title = response.data.seo.title;
-          const metaDesc = document.querySelector('meta[name="description"]');
-          if (metaDesc) metaDesc.setAttribute('content', response.data.seo.metaDescription);
-          const metaKeywords = document.querySelector('meta[name="keywords"]');
-          if (metaKeywords) metaKeywords.setAttribute('content', response.data.seo.keywords);
-          
-          let favicon = document.querySelector('link[rel="icon"]') as HTMLLinkElement;
-          if (favicon && response.data.seo.favicon) {
-            favicon.href = response.data.seo.favicon;
-          }
-        }
+        applySeoAndTheme(response.data);
+      } else {
+        setData(fallbackRestaurantData);
+        setPreviewData(fallbackRestaurantData);
+        applySeoAndTheme(fallbackRestaurantData);
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to fetch restaurant data.');
+      console.warn('Using bundled demo restaurant data (API unavailable):', err?.message);
+      setData(fallbackRestaurantData);
+      setPreviewData(fallbackRestaurantData);
+      applySeoAndTheme(fallbackRestaurantData);
+      setError(null);
     } finally {
       setLoading(false);
     }
